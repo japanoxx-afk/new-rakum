@@ -134,5 +134,24 @@ class ServerRoomsTests(unittest.TestCase):
         self.assertEqual([(r["title"], r["mine"]) for r in sent[0]["rooms"]], [("t", True)])
 
 
+    def test_online_endpoint(self):
+        """RTS ARENA(통합런처 접속자 표시)가 읽는 /online: 로그인한 계정 수, 게임 중, 방 수. 주소는 내보내지 않음."""
+        saved = list(server.STATE.clients)
+        self.addCleanup(lambda: (server.STATE.clients.clear(), server.STATE.clients.extend(saved)))
+
+        class C:
+            def __init__(self, account, in_game=False):
+                self.account, self.in_game = account, in_game
+        server.STATE.clients[:] = [C("seo"), C("seo"), C("nyai", True), C("")]
+        server.STATE.rooms.append(server.Room(1, "t", "m.rkm", "seo", "10.0.0.5", 4))
+        h = server._HistoryHandler.__new__(server._HistoryHandler)
+        h.path, h.client_address, sent = "/online", ("10.0.0.5", 5555), []
+        h._json = sent.append
+        h.do_GET()
+        self.assertEqual(sent[0], {"server_version": server.SERVER_VERSION, "ok": True,
+                                   "online": 2, "in_game": 1, "rooms": 1})
+        self.assertNotIn("10.0.0", json.dumps(sent[0]))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -61,7 +61,7 @@ try:
 except OSError:
     pass
 
-SERVER_VERSION = "0.9024"
+SERVER_VERSION = "0.9025"
 HOST = "0.0.0.0"
 PORT = 11223
 UDP_RELAY_PORT = 47584  # WG_IPX.dll EnumHosts broadcast port
@@ -1329,6 +1329,17 @@ def _text(value: str) -> str:
     except (UnicodeEncodeError, UnicodeDecodeError):
         return value
 
+def online_snapshot() -> dict:
+    """접속자 수 (HTTP /online). RTS ARENA 전적 사이트가 읽어 통합런처에 '서버 접속자'로 보여 준다.
+    online = 로그인한 계정 수(같은 계정 여러 연결은 1명) — 로비 '/status' 의 접속인원과 같은 기준."""
+    clients = list(STATE.clients)
+    rooms = list(STATE.rooms)
+    return {"server_version": SERVER_VERSION, "ok": True,
+            "online": len({c.account for c in clients if c.account}),
+            "in_game": len({c.account for c in clients if c.account and c.in_game}),
+            "rooms": len(rooms)}
+
+
 def rooms_snapshot(viewer_ip: str = "") -> list:
     """열려 있는 방 목록 (HTTP /rooms). mine: 요청한 PC의 주소가 방장 주소와 같음."""
     out = []
@@ -1355,6 +1366,8 @@ class _HistoryHandler(BaseHTTPRequestHandler):
         elif self.path.startswith("/rooms"):
             # 방 생성 알림용 (런처 room_watch): 지금 열려 있는 방. 주소는 내보내지 않고, 요청한 PC가 방장인지만 알려 준다.
             self._json({"server_version": SERVER_VERSION, "rooms": rooms_snapshot(self.client_address[0])})
+        elif self.path.startswith("/online") or self.path.startswith("/healthz"):
+            self._json(online_snapshot())
         elif self.path.startswith("/rules"):
             self._json(rules_response())
         else:  # /matches.json, /matches, /   (승/패는 결과코드로 다시 판정해 보여 줌)
